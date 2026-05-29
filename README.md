@@ -1,62 +1,164 @@
-## API Endpoints
+# Employee Management API
 
-### Get All Employees
+Create a `.env` file in the project root:
 
-```http
-GET /employees/
+```env
+SECRET_KEY=your-secret-key
+DEBUG=True
+DB_NAME=employee_db
+DB_USER=postgres
+DB_PASSWORD=your-password
+DB_HOST=localhost
+DB_PORT=5432
 ```
+
+Base URL (local): `http://127.0.0.1:8000`
 
 ---
 
-### Get Single Employee
+## Authentication
+
+All employee endpoints require a JWT access token.
+
+### Obtain token
 
 ```http
-GET /employees/<emp_id>/
+POST /api/token/
+Content-Type: application/json
 ```
-
----
-
-### Create Employee
-
-```http
-POST /employees/
-```
-
-Sample Request Body:
 
 ```json
 {
-  "emp_id": "101",
-  "name": "test1",
-  "email": "test1@example.com",
-  "department": "HR",
-  "salary": 50000
+  "email": "manager@example.com",
+  "password": "your-password"
+}
+```
+
+Response includes `access` and `refresh` tokens.
+
+### Refresh token
+
+```http
+POST /api/token/refresh/
+Content-Type: application/json
+```
+
+```json
+{
+  "refresh": "<refresh_token>"
+}
+```
+
+### Use token on requests
+
+```http
+Authorization: Bearer <access_token>
+```
+
+### Register user
+
+```http
+POST /users/register/
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "user@example.com",
+  "password": "your-password",
+  "role": "Manager"
 }
 ```
 
 ---
 
-### Update Employee
+## Role-based access (employee APIs)
+
+| Endpoint | Manager | Employee |
+|----------|---------|----------|
+| List employees | Yes | Yes |
+| Get employee detail | Yes | Yes |
+| Create employee | Yes | No |
+| Update employee | Yes | No |
+| Delete employee | Yes | No |
+
+---
+
+## Employee API endpoints
+
+### List employees
 
 ```http
-PUT /employees/<emp_id>/
+GET /api/employees/
+Authorization: Bearer <access_token>
 ```
 
 ---
 
-### Delete Employee
+### Get employee detail
 
 ```http
-DELETE /employees/<emp_id>/
+GET /api/employees/<emp_id>/
+Authorization: Bearer <access_token>
 ```
+
+Example: `GET /api/employees/101/`
 
 ---
 
-## Admin Panel
+### Create employee (Manager only)
 
-```text
-http://127.0.0.1/admin/
+```http
+POST /api/employees/create/
+Authorization: Bearer <access_token>
+Content-Type: application/json
 ```
+
+```json
+{
+  "emp_id": "101",
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "department": "HR",
+  "salary": 50000,
+  "password": "SecurePass123!"
+}
+```
+
+`password` is required on create. `role` is set to `Employee` on the server.
+
+---
+
+### Update employee (Manager only)
+
+```http
+PUT /api/employees/<emp_id>/update/
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+```json
+{
+  "emp_id": "101",
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "department": "Engineering",
+  "salary": 55000
+}
+```
+
+`PATCH` is also supported for partial updates.
+
+---
+
+### Delete employee (Manager only)
+
+```http
+DELETE /api/employees/<emp_id>/delete/
+Authorization: Bearer <access_token>
+```
+
+Example: `DELETE /api/employees/101/delete/`
 
 ---
 

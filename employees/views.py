@@ -1,43 +1,35 @@
-from django.shortcuts import render
-from rest_framework.decorators import api_view
-from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import generics
+from rest_framework.permissions import IsAuthenticated
 
-from .models import Employee
+from .permissions import IsManagerOrReadOnly
 from .serializers import EmployeeSerializer
 
-# Create your views here.
-@api_view(['GET', 'POST'])
-def employee_list_create(request):
-    if request.method == 'GET':
-        employees = Employee.objects.all()
-        serializer = EmployeeSerializer(employees, many=True)
-        return Response(serializer.data)
+from django.contrib.auth import get_user_model
+User = get_user_model()
 
-    elif request.method == 'POST':
-        serializer = EmployeeSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+class BaseEmployeeAPIView:
+    queryset = User.objects.filter(role='Employee').order_by('emp_id')
+    serializer_class = EmployeeSerializer
 
-@api_view(['GET', 'PUT', 'DELETE'])
-def employee_detail(request, emp_id):
-    try:
-        employee = Employee.objects.get(emp_id=emp_id)
-    except Employee.DoesNotExist:
-        return Response({"error": "Employee not found"}, status=status.HTTP_404_NOT_FOUND)
+class BaseEmployeeDetailAPIView(BaseEmployeeAPIView):
+    lookup_field = 'emp_id'
 
-    if request.method == 'GET':
-        serializer = EmployeeSerializer(employee)
-        return Response(serializer.data)
+#List
+class EmployeeListAPIView(BaseEmployeeAPIView, generics.ListAPIView):
+    permission_classes = [IsAuthenticated]
 
-    elif request.method == 'PUT':
-        serializer = EmployeeSerializer(employee, data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    elif request.method == 'DELETE':
-        employee.delete()
-        return Response({"message": "Employee deleted successfully"}, status=status.HTTP_204_NO_CONTENT)
+class EmployeeCreateAPIView(BaseEmployeeAPIView, generics.CreateAPIView):
+    permission_classes = [IsAuthenticated, IsManagerOrReadOnly]
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        password = data.pop('password')
+        User.objects.create_user(role='Employee', password=password, **data)
+
+class EmployeeDetailAPIView(BaseEmployeeDetailAPIView, generics.RetrieveAPIView):
+    permission_classes = [IsAuthenticated]
+
+class EmployeeUpdateAPIView(BaseEmployeeDetailAPIView, generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated, IsManagerOrReadOnly]
+
+class EmployeeDeleteAPIView(BaseEmployeeDetailAPIView, generics.DestroyAPIView):
+    permission_classes = [IsAuthenticated, IsManagerOrReadOnly]
